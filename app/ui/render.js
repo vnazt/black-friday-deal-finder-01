@@ -1,94 +1,97 @@
-// DealBeacon rendering: deal cards, filter chips, result count, empty state.
-// Self-made SVG category icons (stroke only, no external assets).
-var CATEGORY_ICONS = {
-  "TVs": '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/></svg>',
-  "Laptops": '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg>',
-  "Electronics": '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 7V4M14 7V4M10 20v-3M14 20v-3M7 10H4M7 14H4M20 10h-3M20 14h-3"/></svg>',
-  "Gaming": '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 8h10a5 5 0 0 1 4.8 6.3l-.7 2.4a2.4 2.4 0 0 1-4.3 1.1L15.5 16h-7l-1.3 1.8a2.4 2.4 0 0 1-4.3-1.1l-.7-2.4A5 5 0 0 1 7 8Z"/><path d="M8 11v3M6.5 12.5h3M16 11.5h.01M18 13.5h.01"/></svg>',
-  "Tools": '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>',
-  "Home & Kitchen": '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10.5V20h13v-9.5"/><path d="M10 20v-5.5h4V20"/></svg>',
-  "Appliances": '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="12" r="4"/><path d="M9 6.5h6"/></svg>',
-  "Toys": '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3.5" y="12" width="8" height="8" rx="1"/><rect x="12.5" y="4" width="8" height="8" rx="1"/><path d="M7.5 15.5h.01M16.5 7.5h.01"/></svg>',
-  "Furniture": '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 11V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"/><path d="M2.5 11h19v4.5a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2Z"/><path d="M5 20v-2.5M19 20v-2.5"/></svg>',
-  "Fitness": '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 8v8M17 8v8M7 12h10"/><path d="M4.5 9.5v5M19.5 9.5v5"/></svg>',
-  "Fashion": '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 4 4 6.5 6 10l2-1v11h8V9l2 1 2-3.5L15.5 4a3 3 0 0 1-7 0Z"/></svg>',
-  "Beauty": '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8Z"/></svg>'
-};
-
-function catIcon(cat) {
-  return CATEGORY_ICONS[cat] || CATEGORY_ICONS["Electronics"];
-}
-
-// Same product at another store? Group key: brand + first 3 words of product.
-function groupKey(d) {
-  var words = d.p.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean);
-  return d.b.toLowerCase() + "|" + words.slice(0, 3).join(" ");
-}
-
-function alsoAt(d, list) {
-  var key = groupKey(d);
-  var out = [];
-  for (var i = 0; i < list.length; i++) {
-    if (list[i].id !== d.id && groupKey(list[i]) === key) out.push(list[i]);
+// render.js — cards, the REAL DEAL featured section, chips, count and the
+// verification log. All rendering is string-built and escaped; no network.
+(function () {
+  'use strict';
+  var ICONS = {
+    'Electronics': '<circle cx="12" cy="12" r="8"/><rect x="9" y="9" width="6" height="6" fill="currentColor" stroke="none"/>',
+    'TVs': '<rect x="2" y="5" width="20" height="13" rx="2"/><line x1="9" y1="21" x2="15" y2="21"/>',
+    'Laptops': '<rect x="4" y="4" width="16" height="11" rx="1"/><line x1="2" y1="19" x2="22" y2="19"/>',
+    'Gaming': '<circle cx="8" cy="11" r="1.6" fill="currentColor" stroke="none"/><circle cx="16" cy="13" r="1.6" fill="currentColor" stroke="none"/><path d="M7 7h10a5 5 0 0 1 5 5v2a4 4 0 0 1-7 2.6L13.6 15h-3.2L9 16.6A4 4 0 0 1 2 14v-2a5 5 0 0 1 5-5z"/>',
+    'Tools': '<path d="M14.5 3a4.5 4.5 0 0 0-4.3 5.8L3 16l1 1 7.2-7.2A4.5 4.5 0 0 0 17 5.5L14.5 8 13 6.5 14.5 3z"/>',
+    'Home & Kitchen': '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+    'Appliances': '<rect x="5" y="3" width="14" height="18" rx="2"/><line x1="5" y1="9" x2="19" y2="9"/><circle cx="9" cy="6" r="1" fill="currentColor" stroke="none"/>',
+    'Toys': '<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8v12M4 12h16M8 8V4h8v4"/>',
+    'Fashion': '<path d="M9 3l3 4 3-4 4 3-2 4-2 1v10H9V11l-2-1-2-4z"/>',
+    'Beauty': '<path d="M9 3h6v3l-1 2v4l2 8H8l2-8V8L9 6z"/>',
+    'Fitness': '<path d="M6 7v10M18 7v10M3 9v6M21 9v6M6 12h12"/>',
+    'Furniture': '<path d="M4 11V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6M3 13h18M5 13v7M19 13v7M5 20h14"/>'
+  };
+  function icon(cat) {
+    var body = ICONS[cat] || ICONS['Electronics'];
+    return '<svg class="cat-icon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
   }
-  return out;
-}
-
-function dealCard(d, list) {
-  var sig = signalFor(d);
-  var pct = fmtPct(d);
-  var others = alsoAt(d, list);
-  var also = "";
-  if (others.length) {
-    var bits = [];
-    for (var i = 0; i < others.length; i++) {
-      bits.push('<a href="#/deal/' + esc(others[i].id) + '">' + esc(others[i].s) + " — " + fmtMoney(others[i].sp) + "</a>");
-    }
-    also = '<p class="also">Also at ' + bits.join(" · ") + "</p>";
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
-  var conds = d.cd ? '<p class="conds">' + esc(translateBasis(d.cd)) + "</p>" : "";
-  return '<article class="card">' +
-    '<div class="card-top"><span class="cat">' + catIcon(d.c) + esc(d.c) + '</span>' +
-    '<span class="badge badge-' + sig.cls + '">' + sig.tier + "</span></div>" +
-    '<h3 class="card-title"><a href="#/deal/' + esc(d.id) + '">' + esc(d.p) + "</a></h3>" +
-    '<p class="store">' + esc(d.s) + " · " + esc(d.b) + "</p>" +
-    '<p class="prices"><span class="sale">' + fmtMoney(d.sp) + '</span> <s class="usual">' + fmtMoney(d.up) +
-    '</s> <span class="pct">−' + pct + "%</span></p>" +
-    '<p class="save">Save ' + fmtMoney(fmtSave(d)) + "</p>" +
-    '<p class="reason">' + esc(sig.reason) + "</p>" + conds + also +
-    '<p class="checked">' + fmtRel(d.at) + " · " + fmtUtc(d.at) + "</p>" +
-    '<p class="actions"><a class="btn" href="' + esc(d.u) + '" target="_blank" rel="noopener noreferrer">Open at ' + esc(d.s) + " ↗</a>" +
-    '<a class="details-link" href="#/deal/' + esc(d.id) + '">Details</a></p>' +
-    "</article>";
-}
-
-function renderGrid(el, list, all) {
-  var html = "";
-  for (var i = 0; i < list.length; i++) html += dealCard(list[i], all);
-  el.innerHTML = html;
-}
-
-function renderChips(el, state, onClear) {
-  var chips = [];
-  if (state.q) chips.push({ label: "Search: " + state.q, key: "q" });
-  if (state.category) chips.push({ label: state.category, key: "category" });
-  if (state.store) chips.push({ label: state.store, key: "store" });
-  if (state.minPct) chips.push({ label: "≥" + state.minPct + "% off", key: "minPct" });
-  if (state.signal) chips.push({ label: state.signal, key: "signal" });
-  if (!chips.length) { el.innerHTML = ""; return; }
-  var html = "";
-  for (var i = 0; i < chips.length; i++) {
-    html += '<button type="button" class="chip" data-clear="' + chips[i].key + '">' + esc(chips[i].label) + " ×</button>";
+  function crossKey(d) {
+    var words = String(d.p).toLowerCase().replace(/[^a-z0-9 ]/g, '').split(/\s+/).filter(Boolean).slice(0, 4).join(' ');
+    return String(d.b).toLowerCase() + '|' + words;
   }
-  el.innerHTML = html;
-  var btns = el.querySelectorAll(".chip");
-  for (var j = 0; j < btns.length; j++) {
-    btns[j].addEventListener("click", function (ev) {
-      onClear(ev.currentTarget.getAttribute("data-clear"));
+  function crossMap(deals) {
+    var map = {};
+    deals.forEach(function (d) {
+      var k = crossKey(d);
+      (map[k] = map[k] || []).push(d);
     });
+    return map;
   }
-}
-
-function renderEmpty(el, show) {
-  el.style.display = show ? "block" : "none";
-}
+  function card(d, map) {
+    var sig = window.SIGNAL.signal(d);
+    var p = window.FMT.pct(d.sp, d.up);
+    var others = (map[crossKey(d)] || []).filter(function (x) { return x.id !== d.id && x.s !== d.s; });
+    var also = others.length ? '<p class="also">Also at <a href="' + esc(others[0].u) + '" target="_blank" rel="noopener">' + esc(others[0].s) + ' — ' + window.FMT.money(others[0].sp) + '</a></p>' : '';
+    var cond = d.cd ? '<p class="cond">' + esc(window.FMT.translateBasis(d.cd)) + '</p>' : '';
+    return '<article class="card" data-id="' + esc(d.id) + '">' +
+      '<div class="card-top">' + icon(d.c) + '<span class="cat">' + esc(d.c) + '</span><span class="badge badge-' + sig.tier.replace(/ /g, '-') + '">' + sig.tier + '</span></div>' +
+      '<h3 class="card-title"><a href="#/deal/' + esc(d.id) + '">' + esc(d.p) + '</a></h3>' +
+      '<p class="card-sub">' + esc(d.b) + ' · ' + esc(d.s) + '</p>' +
+      '<div class="price-row"><span class="sale">' + window.FMT.money(d.sp) + '</span><s class="usual">' + window.FMT.money(d.up) + '</s><span class="pct">−' + p + '%</span></div>' +
+      '<p class="basis">' + esc(window.FMT.translateBasis(d.ub)) + '</p>' +
+      '<p class="reason">' + esc(sig.reason) + '</p>' + cond + also +
+      '<p class="checked">' + window.FMT.relTime(d.at) + ' · ' + window.FMT.utc(d.at) + '</p>' +
+      '<div class="card-actions"><a class="btn primary" href="' + esc(d.u) + '" target="_blank" rel="noopener">Open at ' + esc(d.s) + '</a> <a class="btn" href="#/deal/' + esc(d.id) + '">Details</a></div>' +
+      '</article>';
+  }
+  function renderRealDeals() {
+    var real = window.DEALS.filter(function (d) { return window.SIGNAL.signal(d).tier === 'REAL DEAL'; });
+    var map = crossMap(window.DEALS);
+    var el = document.getElementById('real-deal-grid');
+    var countEl = document.getElementById('real-deal-count');
+    if (countEl) countEl.textContent = real.length;
+    if (!real.length) { el.innerHTML = '<p class="empty">No REAL DEALs verified yet — every deal below is judged by the same rule.</p>'; return; }
+    el.innerHTML = real.map(function (d) { return card(d, map); }).join('');
+  }
+  function renderList(list) {
+    var el = document.getElementById('deal-grid');
+    var countEl = document.getElementById('result-count');
+    var map = crossMap(window.DEALS);
+    if (countEl) countEl.textContent = list.length + ' deal' + (list.length === 1 ? '' : 's');
+    if (!list.length) {
+      el.innerHTML = '<p class="empty" role="status">No deals match those filters. Try clearing the search or lowering the minimum discount.</p>';
+      return;
+    }
+    el.innerHTML = list.map(function (d) { return card(d, map); }).join('');
+  }
+  function renderChips(st) {
+    var el = document.getElementById('chips');
+    var parts = [];
+    if (st.q) parts.push('Search: “' + st.q + '”');
+    if (st.cat) parts.push('Category: ' + st.cat);
+    if (st.store) parts.push('Store: ' + st.store);
+    if (st.signal) parts.push('Signal: ' + st.signal);
+    if (st.minDisc) parts.push('Min discount: ' + st.minDisc + '%');
+    if (st.sort && st.sort !== 'discount') parts.push('Sort: ' + st.sort);
+    el.innerHTML = parts.map(function (p) { return '<span class="chip">' + esc(p) + '</span>'; }).join('') + (parts.length ? '<button class="chip reset" id="reset-filters" type="button">Reset all ×</button>' : '');
+    var reset = document.getElementById('reset-filters');
+    if (reset) reset.addEventListener('click', function () { window.APP.resetFilters(); });
+  }
+  function renderLog() {
+    var rows = window.DEALS.slice().sort(function (a, b) { return window.FMT.pct(b.sp, b.up) - window.FMT.pct(a.sp, a.up); });
+    var html = rows.map(function (d) {
+      var sig = window.SIGNAL.signal(d);
+      return '<tr><td><a href="#/deal/' + esc(d.id) + '">' + esc(d.p) + '</a></td><td>' + esc(d.s) + '</td><td>' + window.FMT.money(d.sp) + '</td><td><s>' + window.FMT.money(d.up) + '</s></td><td>−' + window.FMT.pct(d.sp, d.up) + '%</td><td><span class="badge badge-' + sig.tier.replace(/ /g, '-') + '">' + sig.tier + '</span></td><td>' + window.FMT.utc(d.at) + '</td></tr>';
+    }).join('');
+    document.getElementById('log-body').innerHTML = html;
+  }
+  window.RENDER = { renderRealDeals: renderRealDeals, renderList: renderList, renderChips: renderChips, renderLog: renderLog };
+})();

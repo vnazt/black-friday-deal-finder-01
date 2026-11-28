@@ -1,37 +1,35 @@
-// DealBeacon detail view: one deal, full evidence. Reached via #/deal/<id>.
-function renderDetail(el, d, all) {
-  var sig = signalFor(d);
-  var pct = fmtPct(d);
-  var others = alsoAt(d, all);
-  var also = "";
-  if (others.length) {
-    var bits = [];
-    for (var i = 0; i < others.length; i++) {
-      bits.push('<a href="#/deal/' + esc(others[i].id) + '">' + esc(others[i].s) + " — " + fmtMoney(others[i].sp) + " (" + fmtPct(others[i]) + "% off)</a>");
-    }
-    also = "<h3>Same product elsewhere</h3><p>" + bits.join("<br>") + "</p>";
+// detail.js — the deal detail panel (#/deal/<id>), compact enough that the
+// evidence URL fits inside an 800px-wide panel.
+(function () {
+  'use strict';
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
-  var lowest = "";
-  if (d.ls != null) {
-    lowest = "<p><strong>Lowest seen:</strong> " + fmtMoney(d.ls) + " — " + esc(translateBasis(d.lss) || "") + "</p>";
+  function open(id) {
+    var d = null;
+    for (var i = 0; i < window.DEALS.length; i++) if (window.DEALS[i].id === id) { d = window.DEALS[i]; break; }
+    var panel = document.getElementById('detail-panel');
+    var wrap = document.getElementById('detail-wrap');
+    if (!d) { panel.hidden = true; wrap.innerHTML = ''; return; }
+    var sig = window.SIGNAL.signal(d);
+    var p = window.FMT.pct(d.sp, d.up);
+    var low = d.ls != null ? '<dt>Lowest seen</dt><dd>' + window.FMT.money(d.ls) + ' — ' + esc(window.FMT.translateBasis(d.lss)) + '</dd>' : '';
+    var cond = d.cd ? '<dt>Conditions</dt><dd>' + esc(window.FMT.translateBasis(d.cd)) + '</dd>' : '';
+    wrap.innerHTML =
+      '<article class="detail-card" aria-label="Deal detail">' +
+      '<div class="detail-head"><h2>' + esc(d.p) + '</h2><span class="badge badge-' + sig.tier.replace(/ /g, '-') + '">' + sig.tier + '</span></div>' +
+      '<p class="detail-sub">' + esc(d.b) + ' · ' + esc(d.s) + ' · ' + esc(d.c) + '</p>' +
+      '<div class="price-row big"><span class="sale">' + window.FMT.money(d.sp) + '</span><s class="usual">' + window.FMT.money(d.up) + '</s><span class="pct">−' + p + '%</span><span class="save">Save ' + window.FMT.money(window.FMT.savings(d.sp, d.up)) + '</span></div>' +
+      '<dl class="detail-dl">' +
+      '<dt>Why this signal</dt><dd>' + esc(sig.reason) + '</dd>' +
+      '<dt>Usual price basis</dt><dd>' + esc(window.FMT.translateBasis(d.ub)) + '</dd>' + low + cond +
+      '<dt>Evidence</dt><dd>' + (d.ev === 'store' ? 'Store listing' : 'Deals source') + ' — <a class="evidence-link" href="' + esc(d.evu) + '" target="_blank" rel="noopener">' + esc(d.evu) + '</a></dd>' +
+      '<dt>Checked</dt><dd>' + window.FMT.relTime(d.at) + ' (' + window.FMT.utc(d.at) + ')</dd>' +
+      '</dl>' +
+      '<div class="detail-actions"><a class="btn primary" href="' + esc(d.u) + '" target="_blank" rel="noopener">Open at ' + esc(d.s) + '</a> <a class="btn" href="#/">← Back to all deals</a></div>' +
+      '</article>';
+    panel.hidden = false;
+    window.scrollTo(0, 0);
   }
-  var conds = d.cd ? "<p><strong>Conditions:</strong> " + esc(translateBasis(d.cd)) + "</p>" : "<p><strong>Conditions:</strong> none — the listed price is the price.</p>";
-  el.innerHTML =
-    '<p><a class="back" href="#/">&larr; All deals</a></p>' +
-    '<div class="detail">' +
-    '<div class="detail-top"><span class="cat">' + catIcon(d.c) + esc(d.c) + '</span>' +
-    '<span class="badge badge-' + sig.cls + '">' + sig.tier + "</span></div>" +
-    "<h2>" + esc(d.p) + "</h2>" +
-    '<p class="store">' + esc(d.s) + " · " + esc(d.b) + "</p>" +
-    '<p class="prices big"><span class="sale">' + fmtMoney(d.sp) + '</span> <s class="usual">' + fmtMoney(d.up) +
-    '</s> <span class="pct">−' + pct + "%</span></p>" +
-    "<p><strong>You save " + fmtMoney(fmtSave(d)) + ".</strong></p>" +
-    "<h3>Why this signal</h3><p>" + esc(sig.reason) + "</p>" +
-    "<h3>Usual price basis</h3><p>" + esc(translateBasis(d.ub)) + "</p>" + lowest + conds +
-    "<h3>Evidence</h3><p>Price read from a " + (d.ev === "store" ? "store page" : "deals source naming the store") +
-    ": <a class=\"ev-link\" href=\"" + esc(d.evu) + '" target="_blank" rel="noopener noreferrer">' + esc(d.evu) + "</a></p>" +
-    "<p>" + fmtRel(d.at) + " · " + fmtUtc(d.at) + "</p>" + also +
-    '<p class="actions"><a class="btn" href="' + esc(d.u) + '" target="_blank" rel="noopener noreferrer">Open at ' + esc(d.s) + " ↗</a></p>" +
-    '<p class="note">Prices can change — re-check at the store before you buy.</p>' +
-    "</div>";
-}
+  window.DETAIL = { open: open };
+})();

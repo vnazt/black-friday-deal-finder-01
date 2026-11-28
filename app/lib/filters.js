@@ -1,45 +1,42 @@
-// DealBeacon filtering + sorting. Pure functions over a deal list and a
-// state object { q, category, store, minPct, signal, sort }.
-// Search matches product, brand, store and category, case-insensitive.
-function filterDeals(list, state) {
-  var q = (state.q || "").trim().toLowerCase();
-  var out = [];
-  for (var i = 0; i < list.length; i++) {
-    var d = list[i];
-    if (state.category && d.c !== state.category) continue;
-    if (state.store && d.s !== state.store) continue;
-    if (state.minPct && fmtPct(d) < state.minPct) continue;
-    if (state.signal && signalFor(d).tier !== state.signal) continue;
-    if (q) {
-      var hay = (d.p + " " + d.b + " " + d.s + " " + d.c).toLowerCase();
-      if (hay.indexOf(q) === -1) continue;
+// filters.js — pure search / filter / sort over the deal list.
+(function () {
+  'use strict';
+  function norm(s) { return String(s || '').toLowerCase(); }
+  function matches(d, st) {
+    if (st.q) {
+      var q = norm(st.q);
+      var hay = norm(d.p) + ' ' + norm(d.b) + ' ' + norm(d.s) + ' ' + norm(d.c);
+      if (hay.indexOf(q) === -1) return false;
     }
-    out.push(d);
+    if (st.cat && d.c !== st.cat) return false;
+    if (st.store && d.s !== st.store) return false;
+    if (st.signal) {
+      var sig = window.SIGNAL.signal(d).tier;
+      if (sig !== st.signal) return false;
+    }
+    if (st.minDisc) {
+      var p = window.FMT.pct(d.sp, d.up);
+      if (p < Number(st.minDisc)) return false;
+    }
+    return true;
   }
-  return out;
-}
-
-function sortDeals(list, sort) {
-  var arr = list.slice();
-  if (sort === "save") {
-    arr.sort(function (a, b) { return fmtSave(b) - fmtSave(a); });
-  } else if (sort === "price") {
-    arr.sort(function (a, b) { return a.sp - b.sp; });
-  } else if (sort === "fresh") {
-    arr.sort(function (a, b) { return b.at.localeCompare(a.at); });
-  } else {
-    arr.sort(function (a, b) { return fmtPct(b) - fmtPct(a) || fmtSave(b) - fmtSave(a); });
+  function applyFilters(deals, st) {
+    var out = deals.filter(function (d) { return matches(d, st); });
+    var sort = st.sort || 'discount';
+    out.sort(function (a, b) {
+      if (sort === 'discount') return window.FMT.pct(b.sp, b.up) - window.FMT.pct(a.sp, a.up);
+      if (sort === 'savings') return window.FMT.savings(b.sp, b.up) - window.FMT.savings(a.sp, a.up);
+      if (sort === 'price') return a.sp - b.sp;
+      if (sort === 'newest') return String(b.at).localeCompare(String(a.at));
+      return 0;
+    });
+    return out;
   }
-  return arr;
-}
-
-function distinctValues(list, key) {
-  var seen = {};
-  var out = [];
-  for (var i = 0; i < list.length; i++) {
-    var v = list[i][key];
-    if (!seen[v]) { seen[v] = true; out.push(v); }
+  function facets(deals, key) {
+    var seen = {};
+    var list = [];
+    deals.forEach(function (d) { if (!seen[d[key]]) { seen[d[key]] = true; list.push(d[key]); } });
+    return list.sort();
   }
-  out.sort();
-  return out;
-}
+  window.FILTERS = { applyFilters: applyFilters, facets: facets };
+})();

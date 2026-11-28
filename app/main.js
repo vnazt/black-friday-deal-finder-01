@@ -1,134 +1,70 @@
-// DealBeacon app entry: state, filter wiring, hash routing, page sections.
-// Classic script; runs after data, lib and ui scripts. No network calls.
+// main.js — app state, hash routing (#/deal/<id>), filters and live search.
 (function () {
-  "use strict";
-  var state = { q: "", category: "", store: "", minPct: 0, signal: "", sort: "pct" };
-
-  var grid = document.getElementById("deal-grid");
-  var empty = document.getElementById("empty-state");
-  var countEl = document.getElementById("result-count");
-  var chipsEl = document.getElementById("chips");
-  var listView = document.getElementById("view-list");
-  var detailView = document.getElementById("view-detail");
-  var controls = document.getElementById("controls");
-
-  var qInput = document.getElementById("q");
-  var catSel = document.getElementById("f-category");
-  var storeSel = document.getElementById("f-store");
-  var sigSel = document.getElementById("f-signal");
-  var pctInput = document.getElementById("f-minpct");
-  var pctLabel = document.getElementById("minpct-label");
-  var sortSel = document.getElementById("f-sort");
-  var resetBtn = document.getElementById("reset");
-  var toggleBtn = document.getElementById("filter-toggle");
-  var filtersPanel = document.getElementById("filters");
-
-  function fillSelect(sel, values) {
-    for (var i = 0; i < values.length; i++) {
-      var opt = document.createElement("option");
-      opt.value = values[i];
-      opt.textContent = values[i];
-      sel.appendChild(opt);
-    }
+  'use strict';
+  var state = { q: '', cat: '', store: '', signal: '', minDisc: '', sort: 'discount' };
+  function el(id) { return document.getElementById(id); }
+  function fillSelect(id, items, label) {
+    var s = el(id);
+    s.innerHTML = '<option value="">' + label + '</option>' + items.map(function (x) { return '<option value="' + x.replace(/"/g, '&quot;') + '">' + x.replace(/</g, '&lt;') + '</option>'; }).join('');
   }
-
   function apply() {
-    var list = sortDeals(filterDeals(DEALS, state), state.sort);
-    renderGrid(grid, list, DEALS);
-    renderChips(chipsEl, state, clearOne);
-    countEl.textContent = list.length + " of " + DEALS.length + " deals";
-    renderEmpty(empty, list.length === 0);
+    var list = window.FILTERS.applyFilters(window.DEALS, state);
+    window.RENDER.renderList(list);
+    window.RENDER.renderChips(state);
   }
-
-  function clearOne(key) {
-    if (key === "q") { state.q = ""; qInput.value = ""; }
-    if (key === "category") { state.category = ""; catSel.value = ""; }
-    if (key === "store") { state.store = ""; storeSel.value = ""; }
-    if (key === "minPct") { state.minPct = 0; pctInput.value = "0"; pctLabel.textContent = "Any"; }
-    if (key === "signal") { state.signal = ""; sigSel.value = ""; }
+  function readControls() {
+    state.q = el('q').value.trim();
+    state.cat = el('f-cat').value;
+    state.store = el('f-store').value;
+    state.signal = el('f-signal').value;
+    state.minDisc = el('f-mindisc').value;
+    state.sort = el('f-sort').value;
     apply();
   }
-
-  function resetAll() {
-    state = { q: "", category: "", store: "", minPct: 0, signal: "", sort: "pct" };
-    qInput.value = "";
-    catSel.value = "";
-    storeSel.value = "";
-    sigSel.value = "";
-    sortSel.value = "pct";
-    pctInput.value = "0";
-    pctLabel.textContent = "Any";
+  function resetFilters() {
+    state = { q: '', cat: '', store: '', signal: '', minDisc: '', sort: 'discount' };
+    el('q').value = '';
+    el('f-cat').value = '';
+    el('f-store').value = '';
+    el('f-signal').value = '';
+    el('f-mindisc').value = '';
+    el('f-sort').value = 'discount';
     apply();
   }
-
-  function findDeal(id) {
-    for (var i = 0; i < DEALS.length; i++) if (DEALS[i].id === id) return DEALS[i];
-    return null;
-  }
-
   function route() {
-    var hash = window.location.hash || "#/";
-    var m = hash.match(/^#\/deal\/([\w-]+)$/);
+    var h = location.hash || '#/';
+    var m = h.match(/^#\/deal\/(.+)$/);
     if (m) {
-      var d = findDeal(m[1]);
-      if (d) {
-        renderDetail(detailView, d, DEALS);
-        detailView.style.display = "block";
-        listView.style.display = "none";
-        controls.style.display = "none";
-        window.scrollTo(0, 0);
-        return;
-      }
+      el('list-view').hidden = true;
+      el('detail-panel').hidden = false;
+      window.DETAIL.open(decodeURIComponent(m[1]));
+    } else {
+      el('detail-panel').hidden = true;
+      el('list-view').hidden = false;
     }
-    detailView.style.display = "none";
-    detailView.innerHTML = "";
-    listView.style.display = "block";
-    controls.style.display = "block";
   }
-
-  function renderStats() {
-    var counts = signalCounts(DEALS);
-    var stores = distinctValues(DEALS, "s").length;
-    var cats = distinctValues(DEALS, "c").length;
-    document.getElementById("stats-line").textContent =
-      DEALS.length + " verified deals · " + stores + " stores · " + cats + " categories · " +
-      counts["REAL DEAL"] + " REAL DEALs · all prices USD · checked 28 Nov 2026";
-  }
-
-  function renderLog() {
-    var rows = DEALS.slice().sort(function (a, b) { return b.at.localeCompare(a.at) || a.s.localeCompare(b.s); });
-    var html = "";
-    for (var i = 0; i < rows.length; i++) {
-      var d = rows[i];
-      html += "<tr><td>" + esc(d.p) + "</td><td>" + esc(d.s) + "</td><td>" +
-        (d.ev === "store" ? "Store page" : "Deals source") + "</td><td>" + fmtUtc(d.at) + "</td></tr>";
-    }
-    document.getElementById("log-body").innerHTML = html;
-  }
-
-  fillSelect(catSel, distinctValues(DEALS, "c"));
-  fillSelect(storeSel, distinctValues(DEALS, "s"));
-  fillSelect(sigSel, ["REAL DEAL", "GOOD", "OKAY", "WEAK", "NOT ENOUGH EVIDENCE"]);
-
-  qInput.addEventListener("input", function () { state.q = qInput.value; apply(); });
-  catSel.addEventListener("change", function () { state.category = catSel.value; apply(); });
-  storeSel.addEventListener("change", function () { state.store = storeSel.value; apply(); });
-  sigSel.addEventListener("change", function () { state.signal = sigSel.value; apply(); });
-  sortSel.addEventListener("change", function () { state.sort = sortSel.value; apply(); });
-  pctInput.addEventListener("input", function () {
-    state.minPct = Number(pctInput.value);
-    pctLabel.textContent = state.minPct ? "≥" + state.minPct + "%" : "Any";
+  function init() {
+    fillSelect('f-cat', window.FILTERS.facets(window.DEALS, 'c'), 'All categories');
+    fillSelect('f-store', window.FILTERS.facets(window.DEALS, 's'), 'All stores');
+    ['q', 'f-cat', 'f-store', 'f-signal', 'f-mindisc', 'f-sort'].forEach(function (id) {
+      var n = el(id);
+      n.addEventListener(id === 'q' ? 'input' : 'change', readControls);
+    });
+    el('filter-toggle').addEventListener('click', function () {
+      var panel = el('filters');
+      var open = panel.classList.toggle('open');
+      el('filter-toggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    window.addEventListener('hashchange', route);
+    var real = window.DEALS.filter(function (d) { return window.SIGNAL.signal(d).tier === 'REAL DEAL'; }).length;
+    var stores = window.FILTERS.facets(window.DEALS, 's').length;
+    var cats = window.FILTERS.facets(window.DEALS, 'c').length;
+    el('hero-stats').textContent = window.DEALS.length + ' verified deals · ' + stores + ' stores · ' + cats + ' categories · ' + real + ' REAL DEALs · all prices USD · checked 28 Nov 2026';
+    window.RENDER.renderRealDeals();
+    window.RENDER.renderLog();
     apply();
-  });
-  resetBtn.addEventListener("click", resetAll);
-  toggleBtn.addEventListener("click", function () {
-    var open = filtersPanel.classList.toggle("open");
-    toggleBtn.setAttribute("aria-expanded", open ? "true" : "false");
-  });
-  window.addEventListener("hashchange", route);
-
-  renderStats();
-  renderLog();
-  apply();
-  route();
+    route();
+  }
+  window.APP = { resetFilters: resetFilters };
+  document.addEventListener('DOMContentLoaded', init);
 })();
