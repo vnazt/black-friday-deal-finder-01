@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DealBeacon — Real Black Friday Deals, Checked by Hand</title>
+<meta name="description" content="Black Friday and Cyber Monday deals checked by hand at the store: sale price, usual price, its basis, and an honest signal for whether it is really a deal.">
+<link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+<header class="site-header">
+  <div class="wrap">
+    <p class="brand"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v4M12 18v4M5 9.5 8 12l-3 2.5M19 9.5 16 12l3 2.5"/><path d="M12 6l4 6-4 6-4-6Z"/></svg> DealBeacon</p>
+    <h1>Real Black Friday deals, checked by hand.</h1>
+    <p class="tagline">Every price below was read at the store — or a deals source naming the store — on 28 Nov 2026, with its usual price, the basis for that usual price, and an honest signal for whether it is really a deal.</p>
+    <p class="stats" id="stats-line">60 verified deals · 16 stores · 12 categories · all prices USD · checked 28 Nov 2026</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="controls" id="controls" aria-label="Search and filter deals">
+    <div class="search-row">
+      <label class="search-label" for="q">Search deals</label>
+      <input id="q" type="search" placeholder="Try “TV”, “LEGO”, “Nike”, “Best Buy”…" autocomplete="off">
+      <button id="filter-toggle" type="button" aria-expanded="false" aria-controls="filters">Filters</button>
+    </div>
+    <div id="filters" class="filters">
+      <label>Category
+        <select id="f-category"><option value="">All categories</option></select>
+      </label>
+      <label>Store
+        <select id="f-store"><option value="">All stores</option></select>
+      </label>
+      <label>Signal
+        <select id="f-signal"><option value="">Any signal</option></select>
+      </label>
+      <label>Min. discount
+        <span class="range-row"><input id="f-minpct" type="range" min="0" max="70" step="5" value="0" aria-label="Minimum discount percent"> <output id="minpct-label">Any</output></span>
+      </label>
+      <label>Sort by
+        <select id="f-sort">
+          <option value="pct">Biggest discount %</option>
+          <option value="save">Biggest saving $</option>
+          <option value="price">Lowest price</option>
+          <option value="fresh">Most recently checked</option>
+        </select>
+      </label>
+      <button id="reset" type="button">Reset filters</button>
+    </div>
+    <div id="chips" class="chips"></div>
+    <p id="result-count" class="count" role="status"></p>
+  </section>
+
+  <section id="view-list" aria-label="Deals">
+    <div id="deal-grid" class="grid"></div>
+    <div id="empty-state" class="empty" style="display:none">
+      <h2>No deals match those filters.</h2>
+      <p>Try a different search, a lower minimum discount, or reset the filters.</p>
+    </div>
+  </section>
+
+  <section id="view-detail" aria-label="Deal detail" style="display:none"></section>
+
+  <section class="info" id="how-we-judge" aria-label="How we judge">
+    <h2>How we judge a deal</h2>
+    <p>Every card carries a signal computed from its own data — never from the size of the discount alone. The usual price and its basis are printed on the card, so you can check our work.</p>
+    <dl class="tiers">
+      <div><dt><span class="badge badge-real">REAL DEAL</span></dt><dd>At or below the lowest price a named price-history tracker recorded (CamelCamelCamel, Keepa, pricehistory.app, Brickfact, BrickDb). A deal post saying “all-time low” is never enough on its own.</dd></div>
+      <div><dt><span class="badge badge-good">GOOD</span></dt><dd>35% or more off a supported usual price — the store’s strikethrough, its regular price, or a named source.</dd></div>
+      <div><dt><span class="badge badge-okay">OKAY</span></dt><dd>20–34% off a supported usual price. A real cut, just not a standout.</dd></div>
+      <div><dt><span class="badge badge-weak">WEAK</span></dt><dd>Under 20% off the usual price — a routine sale dressed as a Black Friday deal.</dd></div>
+      <div><dt><span class="badge badge-nee">NOT ENOUGH EVIDENCE</span></dt><dd>No stated basis for the usual price, so the discount cannot be judged. Deals without a basis were dropped while checking — none are listed as bargains.</dd></div>
+    </dl>
+  </section>
+
+  <section class="info" id="verification-log" aria-label="Verification log">
+    <h2>Verification log</h2>
+    <p>Where each price was read, and when. Open any store link to check the price yourself.</p>
+    <div class="table-scroll">
+    <table class="log">
+      <thead><tr><th>Deal</th><th>Store</th><th>Source</th><th>Checked (UTC)</th></tr></thead>
+      <tbody id="log-body"></tbody>
+    </table>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p><strong>DealBeacon</strong> is an independent deal finder. Prices can change — always re-check at the store before you buy.</p>
+    <p>We take no affiliate cut: every store link goes straight to the product page, with no tracking parameters. All prices in USD. Deals checked 28 Nov 2026.</p>
+  </div>
+</footer>
+
+<script src="data/deals.js"></script>
+<script src="lib/format.js"></script>
+<script src="lib/signal.js"></script>
+<script src="lib/filters.js"></script>
+<script src="ui/render.js"></script>
+<script src="ui/detail.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
